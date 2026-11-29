@@ -1,0 +1,50 @@
+name: Build JA (Windows)
+
+# Windows-only build for the Japanese-localized fork. Mirrors the windows-x64 job of
+# release.yml, except it does NOT pass --config '{"bundle":{"createUpdaterArtifacts":true}}':
+# this fork has no TAURI_SIGNING_PRIVATE_KEY secret, and the signed-updater step fails the
+# whole job after the bundles are produced. tauri.conf.json does not enable updater
+# artifacts by itself, so a plain build produces the NSIS/MSI installers unsigned-updater-free.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build windows-x64 (ja)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install dependencies
+        run: |
+          npm ci --prefix app
+          npm ci --prefix extension
+      - name: Build extension
+        run: npm run build --prefix extension
+      - name: Build sidecar
+        run: node scripts/build-sidecar.mjs --target x86_64-pc-windows-msvc
+      - name: Build app
+        working-directory: app
+        shell: bash
+        run: |
+          npx tauri build --target x86_64-pc-windows-msvc --bundles nsis,msi
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: prism-ja-windows-x64
+          path: |
+            target/x86_64-pc-windows-msvc/release/bundle/**/*.exe
+            target/x86_64-pc-windows-msvc/release/bundle/**/*.msi
+          if-no-files-found: error
