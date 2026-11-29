@@ -8,6 +8,10 @@ name: Build JA (Windows)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ja-build]
+    paths:
+      - ".github/workflows/build-ja.yml"
 
 permissions:
   contents: read
